@@ -1,4 +1,4 @@
-const CACHE = "food-map-belgique-v4";
+const CACHE = "food-map-belgique-v5";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE)
