@@ -359,7 +359,8 @@ function renderChips(){
   if(cats.indexOf(activeCategory)===-1) activeCategory = "Tout";
   $("chips").innerHTML = cats.map(function(c){
     var icon = c==="Tout" ? "🗺️" : (CATEGORY_EMOJI[c]||"📍");
-    return '<button class="chip'+(c===activeCategory?" active":"")+'" data-cat="'+esc(c)+'">'+icon+" "+esc(c)+"</button>";
+    var label = c==="Point d'intérêt" ? "À visiter" : c;
+    return '<button class="chip'+(c===activeCategory?" active":"")+'" data-cat="'+esc(c)+'">'+icon+" "+esc(label)+"</button>";
   }).join("");
   Array.prototype.forEach.call($("chips").children, function(btn){
     btn.onclick = function(){
