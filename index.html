@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Food Map Belgique — tes adresses food sur la carte</title>
+<meta name="description" content="Partage une vidéo food, l'adresse est analysée et placée sur la carte de Belgique. Un tap ouvre Google Maps ou Waze.">
+<meta name="theme-color" content="#10131a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+:root{
+  --bg:#10131a; --panel:rgba(18,21,29,.94); --panel2:#1b1f2a; --line:rgba(255,255,255,.1);
+  --text:#f5f6f8; --muted:#a7adba; --accent:#ff7a1a; --accent2:#ffb020; --ok:#2ecc71;
+  --radius:20px; --shadow:0 18px 50px rgba(0,0,0,.45);
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overscroll-behavior:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select,textarea{font:inherit}
+#map{position:fixed;inset:0;z-index:1;background:#e8e4d8}
+.leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:9px!important;background:rgba(255,255,255,.75)!important;color:#555}
+.leaflet-control-attribution a{color:#555}
+.leaflet-control-zoom{display:none}
+/* ---------- top bar ---------- */
+.topbar{position:fixed;z-index:20;top:calc(10px + var(--safe-t));left:10px;right:10px;pointer-events:none}
+.topcard{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px 10px;backdrop-filter:blur(14px)}
+.titlerow{display:flex;align-items:center;gap:10px}
+.logo{width:40px;height:40px;border-radius:13px;background:linear-gradient(145deg,var(--accent),#ff3d68);display:grid;place-items:center;font-size:21px;flex:0 0 auto;box-shadow:0 6px 18px rgba(255,90,40,.45)}
+h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
+.subtitle{font-size:12px;color:var(--muted);margin-top:2px}
+.countbadge{margin-left:auto;text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:6px 10px;min-width:58px}
+.countbadge b{font-size:17px;display:block;line-height:1}
+.countbadge span{font-size:10px;color:var(--muted)}
+.searchrow{display:flex;gap:8px;margin-top:11px}
+.searchbox{flex:1;display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:0 12px;min-height:44px}
+.searchbox span{opacity:.6}
+.searchbox input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font-size:15px}
+.searchbox input::placeholder{color:var(--muted)}
+.iconbtn{width:44px;height:44px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:19px;flex:0 0 auto}
+.iconbtn:active{transform:scale(.96)}
+.chips{display:flex;gap:7px;margin-top:10px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:8px 13px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted)}
+.chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.pendingbar{display:none;margin-top:9px;font-size:12.5px;color:#ffd9a8;background:rgba(255,150,30,.14);border:1px solid rgba(255,160,50,.35);border-radius:12px;padding:8px 11px}
+.pendingbar.show{display:block}
+.installbar{display:none;margin-top:9px;align-items:center;gap:9px;font-size:12.5px;color:var(--muted)}
+.installbar.show{display:flex}
+.installbar button{margin-left:auto;background:var(--accent);color:#fff;font-weight:700;border-radius:11px;padding:8px 13px;font-size:13px}
+/* ---------- map controls ---------- */
+.mapbtns{position:fixed;z-index:15;right:12px;bottom:calc(104px + var(--safe-b));display:flex;flex-direction:column;gap:9px}
+.mapbtn{width:48px;height:48px;border-radius:16px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35);display:grid;place-items:center;font-size:21px}
+.mapbtn:active{transform:scale(.95)}
+/* ---------- pins ---------- */
+.pinwrap{background:none;border:0}
+.pin{width:42px;height:42px;margin:-6px 0 0 -3px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:linear-gradient(145deg,var(--accent),#ff3d68);border:2.5px solid #fff;box-shadow:0 8px 20px rgba(0,0,0,.4);display:grid;place-items:center}
+.pin i{transform:rotate(45deg);font-style:normal;font-size:19px;line-height:1}
+.pin.tested{background:linear-gradient(145deg,#1fae5f,#2ecc71)}
+.cluster{background:rgba(16,19,26,.92);color:#fff;border:2.5px solid #fff;border-radius:50%;display:grid;place-items:center;font-weight:800;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+/* ---------- bottom nav ---------- */
+.bottomnav{position:fixed;z-index:25;left:12px;right:12px;bottom:calc(12px + var(--safe-b));background:var(--panel);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);display:flex;align-items:center;padding:8px;backdrop-filter:blur(14px)}
+.navbtn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 5px;border-radius:17px;font-size:11.5px;font-weight:700;color:var(--muted)}
+.navbtn .ic{font-size:21px;line-height:1}
+.navbtn.active{color:var(--text);background:var(--panel2)}
+.fab{width:58px;height:58px;border-radius:50%;background:linear-gradient(145deg,var(--accent),#ff3d68);color:#fff;font-size:30px;font-weight:300;display:grid;place-items:center;margin:-26px 6px 0;box-shadow:0 12px 28px rgba(255,90,40,.55);border:3px solid var(--bg);flex:0 0 auto}
+.fab:active{transform:scale(.94)}
+/* ---------- sheets / panels ---------- */
+.scrim{position:fixed;inset:0;z-index:30;background:rgba(5,7,11,.55);opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:fixed;z-index:31;left:0;right:0;bottom:0;max-height:88dvh;overflow-y:auto;background:#151923;border-top:1px solid var(--line);border-radius:28px 28px 0 0;box-shadow:var(--shadow);transform:translateY(105%);transition:transform .32s cubic-bezier(.32,.9,.3,1);padding:10px 18px calc(20px + var(--safe-b));overscroll-behavior:contain}
+.sheet.show{transform:translateY(0)}
+.grab{width:44px;height:5px;border-radius:99px;background:rgba(255,255,255,.22);margin:2px auto 14px}
+.sheet h2{margin:0 0 4px;font-size:21px;letter-spacing:-.02em}
+.sheet .lead{color:var(--muted);font-size:13.5px;margin:0 0 14px;line-height:1.45}
+.closebtn{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:16px;z-index:2}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:13px 14px;font-size:15.5px;outline:0}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
+.badges span{font-size:11.5px;font-weight:700;color:var(--muted);background:var(--panel2);border:1px solid var(--line);padding:5px 10px;border-radius:999px}
+.bigbtn{width:100%;padding:16px;border-radius:16px;background:linear-gradient(145deg,var(--accent),#ff3d68);color:#fff;font-size:16px;font-weight:800;box-shadow:0 10px 26px rgba(255,90,40,.4)}
+.bigbtn:disabled{opacity:.55}
+.bigbtn:active{transform:scale(.985)}
+.tabs{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:15px;padding:4px;margin-bottom:15px}
+.tabs button{flex:1;padding:10px;border-radius:11px;font-weight:700;font-size:14px;color:var(--muted)}
+.tabs button.active{background:#2a3040;color:var(--text)}
+.georesult{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;font-size:14px;line-height:1.4}
+.georesult b{display:block;font-size:15px}
+.georesult span{color:var(--muted);font-size:12.5px}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:10px}
+/* place detail */
+.placephoto{margin:-10px -18px 14px;height:210px;background:linear-gradient(145deg,#2a2118,#3a1f2e);position:relative;overflow:hidden}
+.placephoto img{width:100%;height:100%;object-fit:cover;display:block}
+.placephoto .bigemoji{position:absolute;inset:0;display:grid;place-items:center;font-size:84px}
+.placephoto .catpill{position:absolute;left:16px;bottom:14px;background:rgba(10,12,17,.82);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:700;backdrop-filter:blur(8px)}
+.meta{color:var(--muted);font-size:14px;line-height:1.55;margin:4px 0 0}
+.meta b{color:var(--text)}
+.note{background:var(--panel2);border:1px solid var(--line);border-radius:15px;padding:12px 14px;font-size:14px;line-height:1.55;margin-top:13px}
+.routebtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}
+.routebtn{display:flex;align-items:center;justify-content:center;gap:8px;padding:15px 8px;border-radius:16px;font-weight:800;font-size:15px;text-decoration:none;color:#fff}
+.routebtn.maps{background:#1a73e8}
+.routebtn.waze{background:#05c8f7;color:#06303d}
+.routebtn:active{transform:scale(.98)}
+.subbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.subbtn{display:flex;align-items:center;justify-content:center;gap:7px;padding:13px 8px;border-radius:15px;background:var(--panel2);border:1px solid var(--line);font-weight:700;font-size:14px;text-decoration:none;color:var(--text)}
+.subbtn.on{border-color:var(--ok);color:#7fe6ab}
+/* list panel */
+.listpanel{position:fixed;z-index:28;left:0;right:0;bottom:0;top:calc(178px + var(--safe-t));background:#12151e;border-top:1px solid var(--line);border-radius:28px 28px 0 0;box-shadow:var(--shadow);transform:translateY(105%);transition:transform .32s cubic-bezier(.32,.9,.3,1);display:flex;flex-direction:column}
+.listpanel.show{transform:translateY(0)}
+.listhead{display:flex;align-items:center;gap:10px;padding:16px 18px 10px}
+.listhead h2{margin:0;font-size:19px}
+.listhead .sortbtn{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:8px 12px}
+.listbody{overflow-y:auto;padding:4px 14px calc(104px + var(--safe-b));overscroll-behavior:contain}
+.card{display:flex;gap:12px;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:19px;padding:11px;margin-bottom:10px;align-items:center}
+.card:active{transform:scale(.99)}
+.card .thumb{width:62px;height:62px;border-radius:15px;flex:0 0 auto;overflow:hidden;background:linear-gradient(145deg,#2a2118,#3a1f2e);display:grid;place-items:center;font-size:29px}
+.card .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.card .info{flex:1;min-width:0}
+.card .name{font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .sub{color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.4}
+.card .dist{font-size:12px;font-weight:800;color:var(--accent2);white-space:nowrap}
+.statuspill{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(255,176,32,.16);color:#ffc95e;vertical-align:2px;margin-left:6px}
+.statuspill.tested{background:rgba(46,204,113,.16);color:#7fe6ab}
+.empty{text-align:center;color:var(--muted);padding:44px 26px;line-height:1.6;font-size:14.5px}
+.empty .big{font-size:52px;display:block;margin-bottom:12px}
+/* toast */
+.toast{position:fixed;z-index:60;left:16px;right:16px;bottom:calc(104px + var(--safe-b));background:#1e2a22;border:1px solid rgba(46,204,113,.45);color:#dff7e8;border-radius:17px;padding:14px 16px;font-size:14.5px;line-height:1.45;box-shadow:var(--shadow);opacity:0;transform:translateY(14px);pointer-events:none;transition:.3s}
+.toast.show{opacity:1;transform:none}
+.toast.warn{background:#2c2417;border-color:rgba(255,176,32,.5);color:#ffedd0}
+@media(min-width:760px){
+  .topbar{left:18px;right:auto;width:420px}
+  .sheet{left:auto;right:18px;bottom:18px;width:430px;border-radius:28px;max-height:calc(100dvh - 36px)}
+  .listpanel{left:18px;right:auto;width:430px;bottom:18px;border-radius:28px}
+  .bottomnav{left:50%;right:auto;transform:translateX(-50%);width:430px}
+}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Carte de la Belgique"></div>
+
+<div class="topbar">
+  <div class="topcard">
+    <div class="titlerow">
+      <div class="logo">🍔</div>
+      <div>
+        <h1>Food Map Belgique</h1>
+        <div class="subtitle">Tes adresses food, placées sur la carte</div>
+      </div>
+      <div class="countbadge"><b id="placeCount">0</b><span>adresses</span></div>
+    </div>
+    <div class="searchrow">
+      <div class="searchbox"><span>🔎</span><input id="searchInput" type="search" placeholder="Chercher un resto, une ville, une cuisine…" autocomplete="off"></div>
+      <button class="iconbtn" id="locateBtn" title="Ma position" aria-label="Ma position">◎</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="pendingbar" id="pendingBar"></div>
+    <div class="installbar" id="installBar"><span>Installe l'app pour l'avoir dans ton menu Partager.</span><button id="installBtn">Installer</button></div>
+  </div>
+</div>
+
+<div class="mapbtns">
+  <button class="mapbtn" id="zoomIn" aria-label="Zoomer">+</button>
+  <button class="mapbtn" id="zoomOut" aria-label="Dézoomer">−</button>
+  <button class="mapbtn" id="belgiumBtn" aria-label="Voir toute la Belgique" title="Toute la Belgique">🇧🇪</button>
+</div>
+
+<nav class="bottomnav">
+  <button class="navbtn active" id="navMap"><span class="ic">🗺️</span>Carte</button>
+  <button class="fab" id="navAdd" aria-label="Ajouter une adresse">+</button>
+  <button class="navbtn" id="navList"><span class="ic">📋</span>Adresses</button>
+</nav>
+
+<div class="listpanel" id="listPanel">
+  <div class="listhead"><h2 id="listTitle">Adresses</h2><button class="sortbtn" id="sortBtn">↕ Derniers ajouts</button></div>
+  <div class="listbody" id="listBody"></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<section class="sheet" id="addSheet" aria-label="Ajouter une adresse">
+  <div class="grab"></div>
+  <button class="closebtn" data-close aria-label="Fermer">✕</button>
+  <h2>Ajouter une adresse 🍽️</h2>
+  <p class="lead">Colle ou partage une vidéo qui parle d'un restaurant, d'un café ou d'une adresse food en Belgique. L'analyse retrouve l'endroit et place le point sur la carte.</p>
+  <div class="tabs">
+    <button id="tabLink" class="active">🔗 Lien vidéo</button>
+    <button id="tabManual">✍️ Manuel</button>
+  </div>
+  <div id="linkPane">
+    <div class="field"><label for="nameInput">Ton prénom</label><input id="nameInput" placeholder="Ex. Soufiane" autocomplete="name"></div>
+    <div class="field"><label for="linkInput">Lien de la vidéo</label><input id="linkInput" type="url" inputmode="url" placeholder="Colle le lien ici…"></div>
+    <div class="badges"><span>📸 Instagram</span><span>🎵 TikTok</span><span>👍 Facebook</span><span>▶️ YouTube</span><span>🧵 Threads</span></div>
+    <button class="bigbtn" id="submitLink">Analyser et placer sur la carte</button>
+    <p class="hint">L'analyse démarre tout de suite. Le point apparaît sur la carte dans quelques minutes, avec l'adresse vérifiée.</p>
+  </div>
+  <div id="manualPane" style="display:none">
+    <div class="field"><label for="mName">Nom de l'endroit</label><input id="mName" placeholder="Ex. Maison Antoine"></div>
+    <div class="field"><label for="mAddress">Adresse ou ville</label><input id="mAddress" placeholder="Ex. Place Jourdan, Bruxelles"></div>
+    <div class="field"><label for="mCategory">Type</label>
+      <select id="mCategory">
+        <option>Restaurant</option><option>Café</option><option>Brunch</option><option>Burger</option>
+        <option>Pizza</option><option>Sushi</option><option>Street food</option><option>Dessert</option>
+        <option>Bar</option><option>Boulangerie</option><option>Autre</option>
+      </select>
+    </div>
+    <div class="field"><label for="mNote">Note (optionnel)</label><textarea id="mNote" rows="2" placeholder="Ce qu'il faut tester là-bas…"></textarea></div>
+    <button class="bigbtn" id="searchGeo">Chercher l'adresse</button>
+    <div id="geoResults" style="margin-top:13px"></div>
+  </div>
+</section>
+
+<section class="sheet" id="placeSheet" aria-label="Détail de l'adresse">
+  <div id="placeContent"></div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+"use strict";
+/* ================= config ================= */
+var SUPABASE_URL = "https://ydjcerytajajjvuzwxvs.supabase.co";
+var SUPABASE_KEY = "sb_publishable_d3bQcLLPVkQlWZcIYF-Jlg_4JVPhLpX";
+var BELGIUM_BOUNDS = [[49.45, 2.45], [51.58, 6.45]];
+var CATEGORY_EMOJI = {
+  "Restaurant":"🍽️","Café":"☕","Brunch":"🥞","Burger":"🍔","Pizza":"🍕","Sushi":"🍣",
+  "Street food":"🌯","Dessert":"🍰","Bar":"🍺","Boulangerie":"🥐","Friterie":"🍟",
+  "Glacier":"🍦","Kebab":"🥙","Asiatique":"🍜","Italien":"🍝","Autre":"📍"
+};
+var DEMO = /[?&]demo=1/.test(location.search);
+var DEMO_PLACES = [
+  {id:"d1",name:"Maison Antoine (démo)",category:"Friterie",cuisine:"Frites belges",address:"Place Jourdan 1",city:"Bruxelles",lat:50.8396,lng:4.3765,note:"Exemple de démonstration — pas une vraie adresse enregistrée.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d2",name:"Chez Léon (démo)",category:"Restaurant",cuisine:"Moules-frites",address:"Rue des Bouchers 18",city:"Bruxelles",lat:50.8483,lng:4.3545,note:"Exemple de démonstration.",added_by:"Démo",status:"teste",created_at:new Date().toISOString()},
+  {id:"d3",name:"Adresse démo Anvers",category:"Burger",cuisine:"Smash burger",address:"Meir",city:"Anvers",lat:51.2189,lng:4.4077,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d4",name:"Adresse démo Gand",category:"Brunch",cuisine:"Brunch",address:"Korenmarkt",city:"Gand",lat:51.0546,lng:3.7217,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d5",name:"Adresse démo Liège",category:"Café",cuisine:"Café",address:"Place du Marché",city:"Liège",lat:50.6459,lng:5.5736,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()}
+];
+
+/* ================= state ================= */
+var places = [], pendingCount = 0, activeCategory = "Tout", searchTerm = "";
+var sortMode = "recent", myPos = null, knownIds = {}, firstLoad = true;
+var markers = {}, clusterGroup = null, meMarker = null;
+
+/* ================= helpers ================= */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+function emojiFor(p){ return CATEGORY_EMOJI[p.category] || "📍"; }
+function toast(msg, warn){
+  var t = $("toast"); t.textContent = msg; t.className = "toast show" + (warn ? " warn" : "");
+  clearTimeout(t._h); t._h = setTimeout(function(){ t.className = "toast"; }, 4600);
+}
+function dbHeaders(extra){
+  var h = {"apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"};
+  if(extra) for(var k in extra) h[k]=extra[k];
+  return h;
+}
+function fetchT(url, opts, ms){
+  opts = opts || {};
+  return new Promise(function(resolve,reject){
+    var done=false, timer=setTimeout(function(){ if(!done){done=true;reject(new Error("timeout"));} }, ms||12000);
+    fetch(url,opts).then(function(r){ if(!done){done=true;clearTimeout(timer);resolve(r);} },
+      function(e){ if(!done){done=true;clearTimeout(timer);reject(e);} });
+  });
+}
+function distKm(a,b,c,d){
+  var R=6371, x=(c-a)*Math.PI/180, y=(d-b)*Math.PI/180;
+  var h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)*Math.sin(y/2);
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function fmtDist(km){ return km<1 ? Math.round(km*1000)+" m" : km.toFixed(km<10?1:0).replace(".",",")+" km"; }
+function fmtDate(iso){
+  if(!iso) return "";
+  try{ return new Date(iso).toLocaleDateString("fr-BE",{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; }
+}
+
+/* ================= map ================= */
+var map = L.map("map", {zoomControl:false, attributionControl:true, maxBounds:[[-49.2,1.6],[52.3,7.4]], maxBoundsViscosity:.6, minZoom:7, maxZoom:19});
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  subdomains:"abcd", maxZoom:20
+}).addTo(map);
+map.fitBounds(BELGIUM_BOUNDS, {padding:[14,14]});
+clusterGroup = L.markerClusterGroup({
+  showCoverageOnHover:false, maxClusterRadius:52, spiderfyOnMaxZoom:true,
+  iconCreateFunction:function(cluster){
+    var n = cluster.getChildCount(), size = n<10?44:(n<50?52:60);
+    return L.divIcon({className:"", html:'<div class="cluster" style="width:'+size+'px;height:'+size+'px;font-size:'+(size>50?17:15)+'px">'+n+'</div>', iconSize:[size,size]});
+  }
+});
+map.addLayer(clusterGroup);
+$("zoomIn").onclick = function(){ map.zoomIn(); };
+$("zoomOut").onclick = function(){ map.zoomOut(); };
+$("belgiumBtn").onclick = function(){ closeAll(); map.flyToBounds(BELGIUM_BOUNDS,{padding:[14,14],duration:.8}); };
+
+function pinIcon(p){
+  return L.divIcon({
+    className:"pinwrap",
+    html:'<div class="pin'+(p.status==="teste"?" tested":"")+'"><i>'+emojiFor(p)+'</i></div>',
+    iconSize:[42,42], iconAnchor:[21,40]
+  });
+}
+function filteredPlaces(){
+  return places.filter(function(p){
+    if(activeCategory!=="Tout" && p.category!==activeCategory) return false;
+    if(searchTerm){
+      var hay = norm([p.name,p.city,p.cuisine,p.category,p.address,p.note].join(" "));
+      if(hay.indexOf(norm(searchTerm))===-1) return false;
+    }
+    return true;
+  });
+}
+function renderMarkers(){
+  clusterGroup.clearLayers(); markers = {};
+  filteredPlaces().forEach(function(p){
+    if(typeof p.lat!=="number" || typeof p.lng!=="number") return;
+    var m = L.marker([p.lat,p.lng], {icon:pinIcon(p), title:p.name});
+    m.on("click", function(){ openPlace(p.id, false); });
+    markers[p.id] = m; clusterGroup.addLayer(m);
+  });
+  $("placeCount").textContent = places.length;
+}
+function renderChips(){
+  var cats = ["Tout"], seen = {};
+  places.forEach(function(p){ if(p.category && !seen[p.category]){ seen[p.category]=1; cats.push(p.category); } });
+  if(cats.indexOf(activeCategory)===-1) activeCategory = "Tout";
+  $("chips").innerHTML = cats.map(function(c){
+    var icon = c==="Tout" ? "🗺️" : (CATEGORY_EMOJI[c]||"📍");
+    return '<button class="chip'+(c===activeCategory?" active":"")+'" data-cat="'+esc(c)+'">'+icon+" "+esc(c)+"</button>";
+  }).join("");
+  Array.prototype.forEach.call($("chips").children, function(btn){
+    btn.onclick = function(){ activeCategory = btn.getAttribute("data-cat"); renderAll(); };
+  });
+}
+function sortedList(list){
+  var arr = list.slice();
+  if(sortMode==="near" && myPos){
+    arr.sort(function(a,b){ return distKm(myPos.lat,myPos.lng,a.lat,a.lng)-distKm(myPos.lat,myPos.lng,b.lat,b.lng); });
+  } else if(sortMode==="name"){
+    arr.sort(function(a,b){ return String(a.name).localeCompare(String(b.name),"fr"); });
+  } else {
+    arr.sort(function(a,b){ return String(b.created_at||"").localeCompare(String(a.created_at||"")); });
+  }
+  return arr;
+}
+function renderList(){
+  var list = sortedList(filteredPlaces());
+  $("listTitle").textContent = "Adresses ("+list.length+")";
+  if(!list.length){
+    $("listBody").innerHTML = '<div class="empty"><span class="big">🍽️</span>'+
+      (places.length ? "Aucune adresse ne correspond à ta recherche." :
+        "Aucune adresse pour l'instant.<br>Partage une vidéo food vers l'app, ou touche le bouton <b>+</b> pour coller un lien : l'endroit apparaîtra ici et sur la carte.")+"</div>";
+    return;
+  }
+  $("listBody").innerHTML = list.map(function(p){
+    var thumb = p.photo_url ? '<img src="'+esc(p.photo_url)+'" alt="" loading="lazy" onerror="this.remove()">' : emojiFor(p);
+    var dist = myPos ? '<div class="dist">'+fmtDist(distKm(myPos.lat,myPos.lng,p.lat,p.lng))+"</div>" : "";
+    var pill = p.status==="teste" ? '<span class="statuspill tested">✓ Testé</span>' : '<span class="statuspill">À tester</span>';
+    return '<button class="card" data-id="'+esc(p.id)+'"><div class="thumb">'+thumb+'</div>'+
+      '<div class="info"><div class="name">'+esc(p.name)+pill+'</div>'+
+      '<div class="sub">'+esc([p.cuisine||p.category,p.city].filter(Boolean).join(" · "))+(p.address?"<br>"+esc(p.address):"")+"</div></div>"+dist+"</button>";
+  }).join("");
+  Array.prototype.forEach.call($("listBody").querySelectorAll(".card"), function(card){
+    card.onclick = function(){ openPlace(card.getAttribute("data-id"), true); };
+  });
+}
+function renderPending(){
+  var bar = $("pendingBar");
+  if(pendingCount>0){
+    bar.textContent = "⏳ "+pendingCount+" lien"+(pendingCount>1?"s":"")+" en cours d'analyse… le point arrive bientôt sur la carte.";
+    bar.className = "pendingbar show";
+  } else bar.className = "pendingbar";
+}
+function renderAll(){ renderChips(); renderMarkers(); renderList(); renderPending(); }
+
+/* ================= data ================= */
+function loadData(silent){
+  if(DEMO){
+    places = DEMO_PLACES.slice(); pendingCount = 0; renderAll(); return Promise.resolve();
+  }
+  var p1 = fetchT(SUPABASE_URL+"/rest/v1/food_places?select=*&order=created_at.desc", {headers:dbHeaders()})
+    .then(function(r){ if(!r.ok) throw new Error("places "+r.status); return r.json(); });
+  var p2 = fetchT(SUPABASE_URL+"/rest/v1/food_pending_links?select=id&status=eq.pending", {headers:dbHeaders()})
+    .then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; });
+  return Promise.all([p1,p2]).then(function(res){
+    var fresh = res[0] || [];
+    fresh.forEach(function(p){ p.lat = Number(p.lat); p.lng = Number(p.lng); });
+    if(!firstLoad){
+      var news = fresh.filter(function(p){ return !knownIds[p.id]; });
+      if(news.length) toast("📍 Nouvelle adresse sur la carte : "+news.map(function(p){return p.name;}).join(", "));
+    }
+    knownIds = {}; fresh.forEach(function(p){ knownIds[p.id]=1; });
+    firstLoad = false;
+    places = fresh; pendingCount = (res[1]||[]).length;
+    renderAll();
+  }).catch(function(){
+    if(!silent) toast("Connexion à la base impossible pour le moment. Réessaie dans un instant.", true);
+    renderAll();
+  });
+}
+
+/* ================= sheets & nav ================= */
+function showSheet(id){
+  ["addSheet","placeSheet"].forEach(function(s){ $(s).classList.toggle("show", s===id); });
+  $("scrim").classList.toggle("show", !!id);
+}
+function closeAll(){
+  showSheet(null);
+  $("listPanel").classList.remove("show");
+  $("navMap").classList.add("active"); $("navList").classList.remove("active");
+}
+$("scrim").onclick = closeAll;
+Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function(b){ b.onclick = closeAll; });
+$("navMap").onclick = closeAll;
+$("navList").onclick = function(){
+  var open = $("listPanel").classList.toggle("show");
+  showSheet(null);
+  $("navList").classList.toggle("active", open);
+  $("navMap").classList.toggle("active", !open);
+  if(open) renderList();
+};
+$("navAdd").onclick = function(){
+  $("listPanel").classList.remove("show");
+  $("navList").classList.remove("active"); $("navMap").classList.add("active");
+  showSheet("addSheet");
+  setTimeout(function(){ $("linkInput").focus({preventScroll:true}); }, 350);
+};
+$("sortBtn").onclick = function(){
+  if(sortMode==="recent"){ sortMode = myPos ? "near" : "name"; }
+  else if(sortMode==="near"){ sortMode = "name"; }
+  else sortMode = "recent";
+  $("sortBtn").textContent = sortMode==="recent" ? "↕ Derniers ajouts" : (sortMode==="near" ? "↕ Près de moi" : "↕ Nom A→Z");
+  renderList();
+};
+$("searchInput").addEventListener("input", function(e){
+  searchTerm = e.target.value.trim(); renderMarkers(); renderList();
+});
+
+/* ================= place detail ================= */
+function mapsUrl(p){
+  var q = encodeURIComponent([p.name,p.address,p.city].filter(Boolean).join(", "));
+  return "https://www.google.com/maps/dir/?api=1&destination="+q;
+}
+function wazeUrl(p){ return "https://waze.com/ul?ll="+p.lat+","+p.lng+"&navigate=yes"; }
+function openPlace(id, fly){
+  var p = places.filter(function(x){ return String(x.id)===String(id); })[0];
+  if(!p) return;
+  if(fly){
+    $("listPanel").classList.remove("show");
+    $("navList").classList.remove("active"); $("navMap").classList.add("active");
+    map.flyTo([p.lat,p.lng], Math.max(map.getZoom(),15), {duration:.9});
+  }
+  var photo = p.photo_url
+    ? '<img src="'+esc(p.photo_url)+'" alt="" onerror="this.outerHTML=\'<div class=&quot;bigemoji&quot;>'+emojiFor(p)+'</div>\'">'
+    : '<div class="bigemoji">'+emojiFor(p)+"</div>";
+  var tested = p.status==="teste";
+  $("placeContent").innerHTML =
+    '<div class="placephoto">'+photo+'<span class="catpill">'+emojiFor(p)+" "+esc(p.category||"Adresse")+(p.cuisine?" · "+esc(p.cuisine):"")+"</span></div>"+
+    '<button class="closebtn" id="placeClose" aria-label="Fermer" style="top:12px">✕</button>'+
+    "<h2>"+esc(p.name)+"</h2>"+
+    '<p class="meta">'+(p.address?"📍 <b>"+esc(p.address)+"</b>"+(p.city?", "+esc(p.city):"")+"<br>":(p.city?"📍 <b>"+esc(p.city)+"</b><br>":""))+
+    (p.added_by?"Ajouté par "+esc(p.added_by):"")+(p.created_at?" · "+fmtDate(p.created_at):"")+
+    (myPos?" · à "+fmtDist(distKm(myPos.lat,myPos.lng,p.lat,p.lng))+" de toi":"")+"</p>"+
+    (p.note?'<div class="note">💬 '+esc(p.note)+"</div>":"")+
+    '<div class="routebtns">'+
+      '<a class="routebtn maps" target="_blank" rel="noopener" href="'+mapsUrl(p)+'">🧭 Google Maps</a>'+
+      '<a class="routebtn waze" target="_blank" rel="noopener" href="'+wazeUrl(p)+'">🚗 Waze</a>'+
+    "</div>"+
+    '<div class="subbtns">'+
+      (p.source_url?'<a class="subbtn" target="_blank" rel="noopener" href="'+esc(p.source_url)+'">🎬 Voir la vidéo</a>':"")+
+      '<button class="subbtn'+(tested?" on":"")+'" id="toggleTested">'+(tested?"✓ Testé":"☆ Marquer testé")+"</button>"+
+    "</div>";
+  showSheet("placeSheet");
+  $("placeClose").onclick = closeAll;
+  $("toggleTested").onclick = function(){ toggleTested(p); };
+}
+function toggleTested(p){
+  var next = p.status==="teste" ? "a_tester" : "teste";
+  p.status = next; renderMarkers(); renderList(); openPlace(p.id,false);
+  if(DEMO) return;
+  fetchT(SUPABASE_URL+"/rest/v1/food_places?id=eq."+encodeURIComponent(p.id), {
+    method:"PATCH", headers:dbHeaders({"Prefer":"return=minimal"}), body:JSON.stringify({status:next})
+  }).catch(function(){ toast("Le statut n'a pas pu être enregistré.", true); });
+}
+
+/* ================= add: link ================= */
+var savedName = "";
+try{ savedName = localStorage.getItem("foodmap_name") || ""; }catch(e){}
+if(savedName) $("nameInput").value = savedName;
+function extractUrl(text){
+  var m = String(text||"").match(/https?:\/\/[^\s<>"']+/i);
+  return m ? m[0].replace(/[)\].,;]+$/,"") : "";
+}
+function submitLink(auto){
+  var url = extractUrl($("linkInput").value) || $("linkInput").value.trim();
+  var name = $("nameInput").value.trim();
+  if(!url || !/^https?:\/\//i.test(url)){ toast("Colle d'abord un lien de vidéo valide.", true); return; }
+  if(!name){ toast("Dis-moi ton prénom, il s'affichera sur l'adresse.", true); $("nameInput").focus(); return; }
+  try{ localStorage.setItem("foodmap_name", name); }catch(e){}
+  if(DEMO){ toast("Mode démo : rien n'est envoyé."); return; }
+  var btn = $("submitLink"); btn.disabled = true; btn.textContent = "Envoi…";
+  fetchT(SUPABASE_URL+"/rest/v1/food_pending_links", {
+    method:"POST", headers:dbHeaders({"Prefer":"return=minimal"}),
+    body:JSON.stringify({url:url, added_by:name, status:"pending"})
+  }).then(function(r){
+    if(!r.ok) throw new Error("insert "+r.status);
+    $("linkInput").value = "";
+    closeAll();
+    toast("✅ Lien reçu ! L'analyse démarre tout de suite, le point apparaîtra sur la carte dans quelques minutes.");
+    pendingCount++; renderPending();
+    setTimeout(function(){ loadData(true); }, 1500);
+  }).catch(function(){
+    toast("L'envoi a échoué. Vérifie ta connexion et réessaie.", true);
+  }).then(function(){
+    btn.disabled = false; btn.textContent = "Analyser et placer sur la carte";
+  });
+}
+$("submitLink").onclick = function(){ submitLink(false); };
+$("linkInput").addEventListener("keydown", function(e){ if(e.key==="Enter") submitLink(false); });
+
+/* ================= add: manual ================= */
+$("tabLink").onclick = function(){ setTab(true); };
+$("tabManual").onclick = function(){ setTab(false); };
+function setTab(link){
+  $("tabLink").classList.toggle("active", link);
+  $("tabManual").classList.toggle("active", !link);
+  $("linkPane").style.display = link ? "" : "none";
+  $("manualPane").style.display = link ? "none" : "";
+}
+$("searchGeo").onclick = function(){
+  var name = $("mName").value.trim(), addr = $("mAddress").value.trim();
+  if(!name){ toast("Donne le nom de l'endroit.", true); return; }
+  if(!addr){ toast("Donne une adresse ou au moins une ville.", true); return; }
+  var btn = $("searchGeo"); btn.disabled = true; btn.textContent = "Recherche…";
+  var q = encodeURIComponent(name+", "+addr+", Belgique");
+  fetchT("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=be&addressdetails=1&q="+q, {}, 15000)
+    .then(function(r){ return r.json(); })
+    .then(function(results){
+      var box = $("geoResults");
+      if(!results || !results.length){
+        box.innerHTML = '<p class="hint">Aucun résultat. Essaie avec la rue exacte et la ville, ou envoie plutôt le lien de la vidéo : l\'analyse retrouvera l\'adresse.</p>';
+        return;
+      }
+      box.innerHTML = '<p class="hint" style="margin:0 0 9px">Touche le bon endroit pour le placer sur la carte :</p>' +
+        results.map(function(r,i){
+          return '<button class="georesult" data-i="'+i+'"><b>'+esc(r.name||name)+'</b><span>'+esc(r.display_name)+"</span></button>";
+        }).join("");
+      Array.prototype.forEach.call(box.querySelectorAll(".georesult"), function(el){
+        el.onclick = function(){ saveManual(results[Number(el.getAttribute("data-i"))]); };
+      });
+    })
+    .catch(function(){ toast("Recherche d'adresse impossible pour le moment.", true); })
+    .then(function(){ btn.disabled=false; btn.textContent="Chercher l'adresse"; });
+};
+function saveManual(r){
+  var a = r.address || {};
+  var city = a.city || a.town || a.village || a.municipality || "";
+  var street = [a.road, a.house_number].filter(Boolean).join(" ");
+  var payload = {
+    name: $("mName").value.trim(),
+    category: $("mCategory").value,
+    cuisine: null,
+    address: street || null,
+    city: city || null,
+    lat: Number(r.lat), lng: Number(r.lon),
+    note: $("mNote").value.trim() || null,
+    source_url: null,
+    added_by: $("nameInput").value.trim() || savedName || null,
+    status: "a_tester"
+  };
+  if(DEMO){
+    payload.id = "demo-"+Date.now(); payload.created_at = new Date().toISOString();
+    places.unshift(payload); renderAll(); closeAll();
+    map.flyTo([payload.lat,payload.lng],15); openPlace(payload.id,false); return;
+  }
+  fetchT(SUPABASE_URL+"/rest/v1/food_places", {
+    method:"POST", headers:dbHeaders({"Prefer":"return=representation"}), body:JSON.stringify(payload)
+  }).then(function(res){
+    if(!res.ok) throw new Error("insert "+res.status);
+    return res.json();
+  }).then(function(rows){
+    var p = rows[0]; p.lat = Number(p.lat); p.lng = Number(p.lng);
+    places.unshift(p); knownIds[p.id]=1; renderAll(); closeAll();
+    map.flyTo([p.lat,p.lng],15,{duration:.9});
+    setTimeout(function(){ openPlace(p.id,false); }, 650);
+    toast("📍 "+p.name+" est sur la carte !");
+  }).catch(function(){ toast("L'adresse n'a pas pu être enregistrée.", true); });
+}
+
+/* ================= geolocation ================= */
+$("locateBtn").onclick = function(){
+  if(!navigator.geolocation){ toast("La géolocalisation n'est pas disponible sur cet appareil.", true); return; }
+  toast("📍 Je te localise…");
+  navigator.geolocation.getCurrentPosition(function(pos){
+    myPos = {lat:pos.coords.latitude, lng:pos.coords.longitude};
+    if(meMarker) map.removeLayer(meMarker);
+    meMarker = L.circleMarker([myPos.lat,myPos.lng], {radius:9,color:"#fff",weight:3,fillColor:"#1a73e8",fillOpacity:1}).addTo(map);
+    map.flyTo([myPos.lat,myPos.lng], Math.max(map.getZoom(),13), {duration:.9});
+    if(sortMode==="recent"){ sortMode="near"; $("sortBtn").textContent="↕ Près de moi"; }
+    renderList();
+    var near = sortedList(places)[0];
+    toast(near ? "Tu es là. Adresse la plus proche : "+near.name+" ("+fmtDist(distKm(myPos.lat,myPos.lng,near.lat,near.lng))+")." : "Tu es là. Aucune adresse enregistrée pour le moment.");
+  }, function(){
+    toast("Position refusée ou introuvable. Autorise la localisation pour voir les adresses près de toi.", true);
+  }, {enableHighAccuracy:true, timeout:10000});
+};
+
+/* ================= install + share target ================= */
+var installPrompt = null;
+window.addEventListener("beforeinstallprompt", function(e){
+  e.preventDefault(); installPrompt = e; $("installBar").classList.add("show");
+});
+$("installBtn").onclick = function(){
+  if(!installPrompt) return;
+  installPrompt.prompt();
+  installPrompt.userChoice.then(function(){ installPrompt=null; $("installBar").classList.remove("show"); });
+};
+function handleSharedLink(){
+  var params;
+  try{ params = new URLSearchParams(location.search); }catch(e){ return; }
+  var shared = extractUrl(params.get("url")) || extractUrl(params.get("text")) || extractUrl(params.get("title"));
+  if(!shared) return;
+  try{ history.replaceState(null,"",location.pathname); }catch(e){}
+  $("linkInput").value = shared;
+  showSheet("addSheet");
+  if($("nameInput").value.trim()){
+    toast("🎬 Vidéo reçue, j'envoie l'analyse…");
+    setTimeout(function(){ submitLink(true); }, 450);
+  } else {
+    toast("🎬 Vidéo reçue ! Donne ton prénom une fois, puis touche « Analyser ».");
+    setTimeout(function(){ $("nameInput").focus({preventScroll:true}); }, 400);
+  }
+}
+
+/* ================= init ================= */
+renderAll();
+loadData(false).then(handleSharedLink);
+setInterval(function(){ if(!document.hidden) loadData(true); }, 20000);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) loadData(true); });
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+}
+</script>
+</body>
+</html>
