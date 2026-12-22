@@ -289,7 +289,7 @@ function fmtDate(iso){
 }
 
 /* ================= map ================= */
-var map = L.map("map", {zoomControl:false, zoomSnap:0.25, zoomDelta:0.5, attributionControl:true, worldCopyJump:true, minZoom:2, maxZoom:19});
+var map = L.map("map", {zoomControl:false, zoomSnap:0.25, zoomDelta:0.5, attributionControl:true, worldCopyJump:true, minZoom:1, maxZoom:19});
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   maxZoom:19
@@ -300,7 +300,8 @@ function fitBelgium(){
   var pts = places.filter(function(p){ return typeof p.lat==="number" && typeof p.lng==="number"; });
   var bounds = BELGIUM_BOUNDS;
   if(pts.length){
-    bounds = L.latLngBounds(pts.map(function(p){ return [p.lat,p.lng]; })).pad(0.12);
+    var raw = L.latLngBounds(pts.map(function(p){ return [p.lat,p.lng]; }));
+    bounds = raw.pad((raw.getEast()-raw.getWest()) > 40 ? 0.03 : 0.12);
   }
   map.fitBounds(bounds, {paddingTopLeft:[12,Math.round(topPad)], paddingBottomRight:[12,112], maxZoom:13});
 }
