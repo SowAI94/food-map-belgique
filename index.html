@@ -284,12 +284,14 @@ function fmtDate(iso){
 }
 
 /* ================= map ================= */
-var map = L.map("map", {zoomControl:false, attributionControl:true, maxBounds:[[-49.2,1.6],[52.3,7.4]], maxBoundsViscosity:.6, minZoom:7, maxZoom:19});
+var map = L.map("map", {zoomControl:false, zoomSnap:0.25, zoomDelta:0.5, attributionControl:true, maxBounds:[[-49.2,1.6],[52.3,7.4]], maxBoundsViscosity:.6, minZoom:7, maxZoom:19});
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   maxZoom:19
 }).addTo(map);
-map.fitBounds(BELGIUM_BOUNDS, {paddingTopLeft:[12,196], paddingBottomRight:[12,112]});
+function fitBelgium(){ map.fitBounds(BELGIUM_BOUNDS, {paddingTopLeft:[12,196], paddingBottomRight:[12,112]}); }
+fitBelgium();
+setTimeout(function(){ map.invalidateSize(); fitBelgium(); }, 400);
 clusterGroup = L.markerClusterGroup({
   showCoverageOnHover:false, maxClusterRadius:52, spiderfyOnMaxZoom:true,
   iconCreateFunction:function(cluster){
