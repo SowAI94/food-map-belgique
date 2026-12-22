@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Food Map Belgique — tes adresses food sur la carte</title>
-<meta name="description" content="Partage une vidéo food, l'adresse est analysée et placée sur la carte de Belgique. Un tap ouvre Google Maps ou Waze.">
+<title>Food Map — tes adresses food sur la carte</title>
+<meta name="description" content="Partage une vidéo food, l'adresse est analysée et placée sur la carte : Belgique, France, Japon et partout ailleurs. Un tap ouvre Google Maps ou Waze.">
 <meta name="theme-color" content="#10131a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -144,15 +144,15 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
 </style>
 </head>
 <body>
-<div id="map" aria-label="Carte de la Belgique"></div>
+<div id="map" aria-label="Carte des adresses food"></div>
 
 <div class="topbar">
   <div class="topcard">
     <div class="titlerow">
       <div class="logo">🍔</div>
       <div>
-        <h1>Food Map Belgique</h1>
-        <div class="subtitle">Tes adresses food, placées sur la carte</div>
+        <h1>Food Map</h1>
+        <div class="subtitle">Belgique · France · Japon · partout où tu manges</div>
       </div>
       <div class="countbadge"><b id="placeCount">0</b><span>adresses</span></div>
     </div>
@@ -161,6 +161,7 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
       <button class="iconbtn" id="locateBtn" title="Ma position" aria-label="Ma position">◎</button>
     </div>
     <div class="chips" id="chips"></div>
+    <div class="chips" id="countryChips" style="margin-top:6px"></div>
     <div class="pendingbar" id="pendingBar"></div>
     <div class="installbar" id="installBar"><span>Installe l'app pour l'avoir dans ton menu Partager.</span><button id="installBtn">Installer</button></div>
   </div>
@@ -169,7 +170,7 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
 <div class="mapbtns">
   <button class="mapbtn" id="zoomIn" aria-label="Zoomer">+</button>
   <button class="mapbtn" id="zoomOut" aria-label="Dézoomer">−</button>
-  <button class="mapbtn" id="belgiumBtn" aria-label="Voir toute la Belgique" title="Toute la Belgique">🇧🇪</button>
+  <button class="mapbtn" id="belgiumBtn" aria-label="Voir toutes les adresses" title="Toutes les adresses">🌍</button>
 </div>
 
 <nav class="bottomnav">
@@ -189,7 +190,7 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
   <div class="grab"></div>
   <button class="closebtn" data-close aria-label="Fermer">✕</button>
   <h2>Ajouter une adresse 🍽️</h2>
-  <p class="lead">Colle ou partage une vidéo qui parle d'un restaurant, d'un café ou d'une adresse food en Belgique. L'analyse retrouve l'endroit et place le point sur la carte.</p>
+  <p class="lead">Colle ou partage une vidéo qui parle d'un restaurant, d'un café ou d'une adresse food, en Belgique, en France, au Japon ou ailleurs. L'analyse retrouve l'endroit et place le point sur la carte.</p>
   <div class="tabs">
     <button id="tabLink" class="active">🔗 Lien vidéo</button>
     <button id="tabManual">✍️ Manuel</button>
@@ -203,7 +204,7 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
   </div>
   <div id="manualPane" style="display:none">
     <div class="field"><label for="mName">Nom de l'endroit</label><input id="mName" placeholder="Ex. Maison Antoine"></div>
-    <div class="field"><label for="mAddress">Adresse ou ville</label><input id="mAddress" placeholder="Ex. Place Jourdan, Bruxelles"></div>
+    <div class="field"><label for="mAddress">Adresse ou ville</label><input id="mAddress" placeholder="Ex. Place Jourdan, Bruxelles — ou Shibuya, Tokyo"></div>
     <div class="field"><label for="mCategory">Type</label>
       <select id="mCategory">
         <option>Restaurant</option><option>Café</option><option>Brunch</option><option>Burger</option>
@@ -238,15 +239,19 @@ var CATEGORY_EMOJI = {
 };
 var DEMO = /[?&]demo=1/.test(location.search);
 var DEMO_PLACES = [
-  {id:"d1",name:"Maison Antoine (démo)",category:"Friterie",cuisine:"Frites belges",address:"Place Jourdan 1",city:"Bruxelles",lat:50.8396,lng:4.3765,note:"Exemple de démonstration — pas une vraie adresse enregistrée.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
-  {id:"d2",name:"Chez Léon (démo)",category:"Restaurant",cuisine:"Moules-frites",address:"Rue des Bouchers 18",city:"Bruxelles",lat:50.8483,lng:4.3545,note:"Exemple de démonstration.",added_by:"Démo",status:"teste",created_at:new Date().toISOString()},
-  {id:"d3",name:"Adresse démo Anvers",category:"Burger",cuisine:"Smash burger",address:"Meir",city:"Anvers",lat:51.2189,lng:4.4077,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
-  {id:"d4",name:"Adresse démo Gand",category:"Brunch",cuisine:"Brunch",address:"Korenmarkt",city:"Gand",lat:51.0546,lng:3.7217,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
-  {id:"d5",name:"Adresse démo Liège",category:"Café",cuisine:"Café",address:"Place du Marché",city:"Liège",lat:50.6459,lng:5.5736,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()}
+  {id:"d1",name:"Maison Antoine (démo)",category:"Friterie",cuisine:"Frites belges",address:"Place Jourdan 1",city:"Bruxelles",country:"Belgique",lat:50.8396,lng:4.3765,note:"Exemple de démonstration — pas une vraie adresse enregistrée.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d2",name:"Chez Léon (démo)",category:"Restaurant",cuisine:"Moules-frites",address:"Rue des Bouchers 18",city:"Bruxelles",country:"Belgique",lat:50.8483,lng:4.3545,note:"Exemple de démonstration.",added_by:"Démo",status:"teste",created_at:new Date().toISOString()},
+  {id:"d3",name:"Adresse démo Anvers",category:"Burger",cuisine:"Smash burger",address:"Meir",city:"Anvers",country:"Belgique",lat:51.2189,lng:4.4077,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d4",name:"Adresse démo Gand",category:"Brunch",cuisine:"Brunch",address:"Korenmarkt",city:"Gand",country:"Belgique",lat:51.0546,lng:3.7217,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d5",name:"Adresse démo Liège",category:"Café",cuisine:"Café",address:"Place du Marché",city:"Liège",country:"Belgique",lat:50.6459,lng:5.5736,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d6",name:"Adresse démo Paris",category:"Restaurant",cuisine:"Bistrot",address:"Rue de Rivoli",city:"Paris",country:"France",lat:48.8627,lng:2.3364,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d7",name:"Adresse démo Tokyo",category:"Sushi",cuisine:"Sushi",address:"Shibuya",city:"Tokyo",country:"Japon",lat:35.6595,lng:139.7005,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()}
 ];
 
 /* ================= state ================= */
-var places = [], pendingCount = 0, activeCategory = "Tout", searchTerm = "";
+var places = [], pendingCount = 0, activeCategory = "Tout", activeCountry = "Tous", searchTerm = "";
+var COUNTRY_FLAG = {"Belgique":"🇧🇪","France":"🇫🇷","Japon":"🇯🇵","Espagne":"🇪🇸","Italie":"🇮🇹","Pays-Bas":"🇳🇱","Allemagne":"🇩🇪","Royaume-Uni":"🇬🇧","Thaïlande":"🇹🇭","Corée du Sud":"🇰🇷","États-Unis":"🇺🇸","Maroc":"🇲🇦"};
+function flagFor(p){ return COUNTRY_FLAG[p.country] || "🌍"; }
 var sortMode = "recent", myPos = null, knownIds = {}, firstLoad = true;
 var markers = {}, clusterGroup = null, meMarker = null;
 
@@ -284,7 +289,7 @@ function fmtDate(iso){
 }
 
 /* ================= map ================= */
-var map = L.map("map", {zoomControl:false, zoomSnap:0.25, zoomDelta:0.5, attributionControl:true, maxBounds:[[48.9,1.6],[52.3,7.4]], maxBoundsViscosity:.6, minZoom:7, maxZoom:19});
+var map = L.map("map", {zoomControl:false, zoomSnap:0.25, zoomDelta:0.5, attributionControl:true, worldCopyJump:true, minZoom:2, maxZoom:19});
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   maxZoom:19
@@ -292,7 +297,12 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 function fitBelgium(){
   var head = document.querySelector(".topcard");
   var topPad = (head ? head.getBoundingClientRect().bottom : 190) + 18;
-  map.fitBounds(BELGIUM_BOUNDS, {paddingTopLeft:[12,Math.round(topPad)], paddingBottomRight:[12,112]});
+  var pts = places.filter(function(p){ return typeof p.lat==="number" && typeof p.lng==="number"; });
+  var bounds = BELGIUM_BOUNDS;
+  if(pts.length){
+    bounds = L.latLngBounds(pts.map(function(p){ return [p.lat,p.lng]; })).pad(0.12);
+  }
+  map.fitBounds(bounds, {paddingTopLeft:[12,Math.round(topPad)], paddingBottomRight:[12,112], maxZoom:13});
 }
 fitBelgium();
 setTimeout(function(){ map.invalidateSize(); fitBelgium(); }, 400);
@@ -318,8 +328,9 @@ function pinIcon(p){
 function filteredPlaces(){
   return places.filter(function(p){
     if(activeCategory!=="Tout" && p.category!==activeCategory) return false;
+    if(activeCountry!=="Tous" && (p.country||"Belgique")!==activeCountry) return false;
     if(searchTerm){
-      var hay = norm([p.name,p.city,p.cuisine,p.category,p.address,p.note].join(" "));
+      var hay = norm([p.name,p.city,p.country,p.cuisine,p.category,p.address,p.note].join(" "));
       if(hay.indexOf(norm(searchTerm))===-1) return false;
     }
     return true;
@@ -345,6 +356,27 @@ function renderChips(){
   }).join("");
   Array.prototype.forEach.call($("chips").children, function(btn){
     btn.onclick = function(){ activeCategory = btn.getAttribute("data-cat"); renderAll(); };
+  });
+  var countries = ["Tous"], cseen = {}, order = {"Belgique":1,"France":2,"Japon":3};
+  places.forEach(function(p){ var c = p.country||"Belgique"; if(!cseen[c]){ cseen[c]=1; countries.push(c); } });
+  countries = ["Tous"].concat(countries.slice(1).sort(function(a,b){ return (order[a]||9)-(order[b]||9) || a.localeCompare(b,"fr"); }));
+  if(countries.indexOf(activeCountry)===-1) activeCountry = "Tous";
+  $("countryChips").innerHTML = countries.map(function(c){
+    var icon = c==="Tous" ? "🌍" : (COUNTRY_FLAG[c]||"📍");
+    var n = c==="Tous" ? places.length : places.filter(function(p){ return (p.country||"Belgique")===c; }).length;
+    return '<button class="chip'+(c===activeCountry?" active":"")+'" data-country="'+esc(c)+'">'+icon+" "+esc(c)+" · "+n+"</button>";
+  }).join("");
+  Array.prototype.forEach.call($("countryChips").children, function(btn){
+    btn.onclick = function(){
+      activeCountry = btn.getAttribute("data-country"); renderAll();
+      var pts = filteredPlaces();
+      if(pts.length){
+        var head = document.querySelector(".topcard");
+        var topPad = (head ? head.getBoundingClientRect().bottom : 190) + 18;
+        map.flyToBounds(L.latLngBounds(pts.map(function(p){ return [p.lat,p.lng]; })).pad(0.15),
+          {paddingTopLeft:[12,Math.round(topPad)], paddingBottomRight:[12,112], maxZoom:13, duration:.8});
+      }
+    };
   });
 }
 function sortedList(list){
@@ -373,7 +405,7 @@ function renderList(){
     var pill = p.status==="teste" ? '<span class="statuspill tested">✓ Testé</span>' : '<span class="statuspill">À tester</span>';
     return '<button class="card" data-id="'+esc(p.id)+'"><div class="thumb">'+thumb+'</div>'+
       '<div class="info"><div class="name">'+esc(p.name)+pill+'</div>'+
-      '<div class="sub">'+esc([p.cuisine||p.category,p.city].filter(Boolean).join(" · "))+(p.address?"<br>"+esc(p.address):"")+"</div></div>"+dist+"</button>";
+      '<div class="sub">'+esc([p.cuisine||p.category,p.city].filter(Boolean).join(" · "))+" "+flagFor(p)+(p.address?"<br>"+esc(p.address):"")+"</div></div>"+dist+"</button>";
   }).join("");
   Array.prototype.forEach.call($("listBody").querySelectorAll(".card"), function(card){
     card.onclick = function(){ openPlace(card.getAttribute("data-id"), true); };
@@ -391,7 +423,7 @@ function renderAll(){ renderChips(); renderMarkers(); renderList(); renderPendin
 /* ================= data ================= */
 function loadData(silent){
   if(DEMO){
-    places = DEMO_PLACES.slice(); pendingCount = 0; renderAll(); return Promise.resolve();
+    places = DEMO_PLACES.slice(); pendingCount = 0; renderAll(); setTimeout(fitBelgium, 250); return Promise.resolve();
   }
   var p1 = fetchT(SUPABASE_URL+"/rest/v1/food_places?select=*&order=created_at.desc", {headers:dbHeaders()})
     .then(function(r){ if(!r.ok) throw new Error("places "+r.status); return r.json(); });
@@ -408,6 +440,7 @@ function loadData(silent){
     firstLoad = false;
     places = fresh; pendingCount = (res[1]||[]).length;
     renderAll();
+    if(!window._framedOnce){ window._framedOnce = true; setTimeout(fitBelgium, 250); }
   }).catch(function(){
     if(!silent) toast("Connexion à la base impossible pour le moment. Réessaie dans un instant.", true);
     renderAll();
@@ -453,7 +486,7 @@ $("searchInput").addEventListener("input", function(e){
 
 /* ================= place detail ================= */
 function mapsUrl(p){
-  var q = encodeURIComponent([p.name,p.address,p.city].filter(Boolean).join(", "));
+  var q = encodeURIComponent([p.name,p.address,p.city,p.country].filter(Boolean).join(", "));
   return "https://www.google.com/maps/dir/?api=1&destination="+q;
 }
 function wazeUrl(p){ return "https://waze.com/ul?ll="+p.lat+","+p.lng+"&navigate=yes"; }
@@ -473,7 +506,7 @@ function openPlace(id, fly){
     '<div class="placephoto">'+photo+'<span class="catpill">'+emojiFor(p)+" "+esc(p.category||"Adresse")+(p.cuisine?" · "+esc(p.cuisine):"")+"</span></div>"+
     '<button class="closebtn" id="placeClose" aria-label="Fermer" style="top:12px">✕</button>'+
     "<h2>"+esc(p.name)+"</h2>"+
-    '<p class="meta">'+(p.address?"📍 <b>"+esc(p.address)+"</b>"+(p.city?", "+esc(p.city):"")+"<br>":(p.city?"📍 <b>"+esc(p.city)+"</b><br>":""))+
+    '<p class="meta">'+(p.address?"📍 <b>"+esc(p.address)+"</b>"+(p.city?", "+esc(p.city):"")+" "+flagFor(p)+" "+esc(p.country||"Belgique")+"<br>":(p.city?"📍 <b>"+esc(p.city)+"</b> "+flagFor(p)+" "+esc(p.country||"Belgique")+"<br>":""))+
     (p.added_by?"Ajouté par "+esc(p.added_by):"")+(p.created_at?" · "+fmtDate(p.created_at):"")+
     (myPos?" · à "+fmtDist(distKm(myPos.lat,myPos.lng,p.lat,p.lng))+" de toi":"")+"</p>"+
     (p.note?'<div class="note">💬 '+esc(p.note)+"</div>":"")+
@@ -547,8 +580,8 @@ $("searchGeo").onclick = function(){
   if(!name){ toast("Donne le nom de l'endroit.", true); return; }
   if(!addr){ toast("Donne une adresse ou au moins une ville.", true); return; }
   var btn = $("searchGeo"); btn.disabled = true; btn.textContent = "Recherche…";
-  var q = encodeURIComponent(name+", "+addr+", Belgique");
-  fetchT("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=be&addressdetails=1&q="+q, {}, 15000)
+  var q = encodeURIComponent(name+", "+addr);
+  fetchT("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&q="+q, {}, 15000)
     .then(function(r){ return r.json(); })
     .then(function(results){
       var box = $("geoResults");
@@ -570,6 +603,8 @@ $("searchGeo").onclick = function(){
 function saveManual(r){
   var a = r.address || {};
   var city = a.city || a.town || a.village || a.municipality || "";
+  var countryMap = {"België":"Belgique","Belgium":"Belgique","Belgique":"Belgique","France":"France","日本":"Japon","Japan":"Japon","España":"Espagne","Italia":"Italie","Nederland":"Pays-Bas","Deutschland":"Allemagne","United Kingdom":"Royaume-Uni","ประเทศไทย":"Thaïlande","대한민국":"Corée du Sud","United States":"États-Unis","المغرب":"Maroc"};
+  var country = countryMap[a.country] || a.country || null;
   var street = [a.road, a.house_number].filter(Boolean).join(" ");
   var payload = {
     name: $("mName").value.trim(),
@@ -577,6 +612,7 @@ function saveManual(r){
     cuisine: null,
     address: street || null,
     city: city || null,
+    country: country,
     lat: Number(r.lat), lng: Number(r.lon),
     note: $("mNote").value.trim() || null,
     source_url: null,
