@@ -63,6 +63,8 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
 .pin{width:42px;height:42px;margin:-6px 0 0 -3px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:linear-gradient(145deg,var(--accent),#ff3d68);border:2.5px solid #fff;box-shadow:0 8px 20px rgba(0,0,0,.4);display:grid;place-items:center}
 .pin i{transform:rotate(45deg);font-style:normal;font-size:19px;line-height:1}
 .pin.tested{background:linear-gradient(145deg,#1fae5f,#2ecc71)}
+.pin.activity{background:linear-gradient(145deg,#8b5cf6,#ec4899)}
+.pin.poi{background:linear-gradient(145deg,#0ea5e9,#22d3ee)}
 .cluster{background:rgba(16,19,26,.92);color:#fff;border:2.5px solid #fff;border-radius:50%;display:grid;place-items:center;font-weight:800;box-shadow:0 8px 22px rgba(0,0,0,.4)}
 /* ---------- bottom nav ---------- */
 .bottomnav{position:fixed;z-index:25;left:12px;right:12px;bottom:calc(12px + var(--safe-b));background:var(--panel);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);display:flex;align-items:center;padding:8px;backdrop-filter:blur(14px)}
@@ -152,7 +154,7 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
       <div class="logo">🍔</div>
       <div>
         <h1>Food Map</h1>
-        <div class="subtitle">Belgique · France · Japon · partout où tu manges</div>
+        <div class="subtitle">Restos, activités et lieux à visiter · Belgique, France, Japon…</div>
       </div>
       <div class="countbadge"><b id="placeCount">0</b><span>adresses</span></div>
     </div>
@@ -190,7 +192,7 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
   <div class="grab"></div>
   <button class="closebtn" data-close aria-label="Fermer">✕</button>
   <h2>Ajouter une adresse 🍽️</h2>
-  <p class="lead">Colle ou partage une vidéo qui parle d'un restaurant, d'un café ou d'une adresse food, en Belgique, en France, au Japon ou ailleurs. L'analyse retrouve l'endroit et place le point sur la carte.</p>
+  <p class="lead">Colle ou partage une vidéo qui parle d'un restaurant, d'une activité ou d'un lieu à visiter, en Belgique, en France, au Japon ou ailleurs. L'analyse retrouve l'endroit, le classe et place le point sur la carte.</p>
   <div class="tabs">
     <button id="tabLink" class="active">🔗 Lien vidéo</button>
     <button id="tabManual">✍️ Manuel</button>
@@ -209,7 +211,7 @@ h1{font-size:19px;margin:0;line-height:1.1;letter-spacing:-.02em}
       <select id="mCategory">
         <option>Restaurant</option><option>Café</option><option>Brunch</option><option>Burger</option>
         <option>Pizza</option><option>Sushi</option><option>Street food</option><option>Dessert</option>
-        <option>Bar</option><option>Boulangerie</option><option>Autre</option>
+        <option>Bar</option><option>Boulangerie</option><option>Activité</option><option>Point d'intérêt</option><option>Musée</option><option>Parc</option><option>Plage</option><option>Nature</option><option>Shopping</option><option>Autre</option>
       </select>
     </div>
     <div class="field"><label for="mNote">Note (optionnel)</label><textarea id="mNote" rows="2" placeholder="Ce qu'il faut tester là-bas…"></textarea></div>
@@ -235,7 +237,7 @@ var BELGIUM_BOUNDS = [[49.45, 2.45], [51.58, 6.45]];
 var CATEGORY_EMOJI = {
   "Restaurant":"🍽️","Café":"☕","Brunch":"🥞","Burger":"🍔","Pizza":"🍕","Sushi":"🍣",
   "Street food":"🌯","Dessert":"🍰","Bar":"🍺","Boulangerie":"🥐","Friterie":"🍟",
-  "Glacier":"🍦","Kebab":"🥙","Asiatique":"🍜","Italien":"🍝","Autre":"📍"
+  "Glacier":"🍦","Kebab":"🥙","Asiatique":"🍜","Italien":"🍝","Activité":"🎡","Point d'intérêt":"⭐","Musée":"🏛️","Parc":"🌳","Plage":"🏖️","Nature":"🏔️","Shopping":"🛍️","Autre":"📍"
 };
 var DEMO = /[?&]demo=1/.test(location.search);
 var DEMO_PLACES = [
@@ -245,7 +247,9 @@ var DEMO_PLACES = [
   {id:"d4",name:"Adresse démo Gand",category:"Brunch",cuisine:"Brunch",address:"Korenmarkt",city:"Gand",country:"Belgique",lat:51.0546,lng:3.7217,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
   {id:"d5",name:"Adresse démo Liège",category:"Café",cuisine:"Café",address:"Place du Marché",city:"Liège",country:"Belgique",lat:50.6459,lng:5.5736,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
   {id:"d6",name:"Adresse démo Paris",category:"Restaurant",cuisine:"Bistrot",address:"Rue de Rivoli",city:"Paris",country:"France",lat:48.8627,lng:2.3364,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
-  {id:"d7",name:"Adresse démo Tokyo",category:"Sushi",cuisine:"Sushi",address:"Shibuya",city:"Tokyo",country:"Japon",lat:35.6595,lng:139.7005,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()}
+  {id:"d7",name:"Adresse démo Tokyo",category:"Sushi",cuisine:"Sushi",address:"Shibuya",city:"Tokyo",country:"Japon",lat:35.6595,lng:139.7005,note:"Exemple de démonstration.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d8",name:"Point de vue Mont Fuji (démo)",category:"Point d'intérêt",cuisine:"Point de vue",address:"Lac Kawaguchi",city:"Fujikawaguchiko",country:"Japon",lat:35.5171,lng:138.7519,note:"Exemple de démonstration : lieu à visiter.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()},
+  {id:"d9",name:"Activité démo Paris",category:"Activité",cuisine:"Activité",address:"Champ de Mars",city:"Paris",country:"France",lat:48.8584,lng:2.2945,note:"Exemple de démonstration : activité.",added_by:"Démo",status:"a_tester",created_at:new Date().toISOString()}
 ];
 
 /* ================= state ================= */
@@ -322,7 +326,7 @@ $("belgiumBtn").onclick = function(){ closeAll(); fitBelgium(); };
 function pinIcon(p){
   return L.divIcon({
     className:"pinwrap",
-    html:'<div class="pin'+(p.status==="teste"?" tested":"")+'"><i>'+emojiFor(p)+'</i></div>',
+    html:'<div class="pin'+(p.status==="teste"?" tested":(p.category==="Activité"||p.category==="Shopping"?" activity":(["Point d'intérêt","Musée","Parc","Plage","Nature"].indexOf(p.category)>=0?" poi":"")))+'"><i>'+emojiFor(p)+'</i></div>',
     iconSize:[42,42], iconAnchor:[21,40]
   });
 }
