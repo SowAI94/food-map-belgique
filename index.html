@@ -354,13 +354,24 @@ function renderMarkers(){
 function renderChips(){
   var cats = ["Tout"], seen = {};
   places.forEach(function(p){ if(p.category && !seen[p.category]){ seen[p.category]=1; cats.push(p.category); } });
+  var catOrder = {"Restaurant":1,"Activité":2,"Point d'intérêt":3};
+  cats = ["Tout"].concat(cats.slice(1).sort(function(a,b){ return (catOrder[a]||9)-(catOrder[b]||9) || a.localeCompare(b,"fr"); }));
   if(cats.indexOf(activeCategory)===-1) activeCategory = "Tout";
   $("chips").innerHTML = cats.map(function(c){
     var icon = c==="Tout" ? "🗺️" : (CATEGORY_EMOJI[c]||"📍");
     return '<button class="chip'+(c===activeCategory?" active":"")+'" data-cat="'+esc(c)+'">'+icon+" "+esc(c)+"</button>";
   }).join("");
   Array.prototype.forEach.call($("chips").children, function(btn){
-    btn.onclick = function(){ activeCategory = btn.getAttribute("data-cat"); renderAll(); };
+    btn.onclick = function(){
+      activeCategory = btn.getAttribute("data-cat"); renderAll();
+      var pts = filteredPlaces();
+      if(pts.length){
+        var head = document.querySelector(".topcard");
+        var topPad = (head ? head.getBoundingClientRect().bottom : 190) + 18;
+        map.flyToBounds(L.latLngBounds(pts.map(function(p){ return [p.lat,p.lng]; })).pad(0.15),
+          {paddingTopLeft:[12,Math.round(topPad)], paddingBottomRight:[12,112], maxZoom:13, duration:.8});
+      }
+    };
   });
   var countries = ["Tous"], cseen = {}, order = {"Belgique":1,"France":2,"Japon":3};
   places.forEach(function(p){ var c = p.country||"Belgique"; if(!cseen[c]){ cseen[c]=1; countries.push(c); } });
