@@ -285,9 +285,9 @@ function fmtDate(iso){
 
 /* ================= map ================= */
 var map = L.map("map", {zoomControl:false, attributionControl:true, maxBounds:[[-49.2,1.6],[52.3,7.4]], maxBoundsViscosity:.6, minZoom:7, maxZoom:19});
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-  subdomains:"abcd", maxZoom:20
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom:19
 }).addTo(map);
 map.fitBounds(BELGIUM_BOUNDS, {padding:[14,14]});
 clusterGroup = L.markerClusterGroup({
